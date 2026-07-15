@@ -1,0 +1,204 @@
+// =====================================================================
+// Power BI DAX Measures — Zomato Order Status Integrity RCA
+// Data model: single fact table 'Orders' (load orders_rca.csv or the
+// 'Raw Data' sheet from rca_dashboard.xlsx as the source table)
+// =====================================================================
+// Import instructions:
+// 1. Power BI Desktop -> Get Data -> Excel/CSV -> select orders_rca.csv
+//    (or rca_dashboard.xlsx, 'Raw Data' sheet)
+// 2. Rename the table 'Orders' in Power Query
+// 3. Create a new measure for each block below (Modeling tab -> New Measure)
+// 4. Build visuals referencing these measures — see suggested visuals
+//    at the bottom of this file
+// =====================================================================
+
+// ---------------------------------------------------------------
+// CORE VOLUME MEASURES
+// ---------------------------------------------------------------
+
+Total Orders =
+COUNTROWS ( Orders )
+
+Orders Marked Picked Up =
+CALCULATE ( [Total Orders], Orders[marked_picked_up] = TRUE )
+
+Orders Actually Picked Up =
+CALCULATE ( [Total Orders], Orders[actual_food_picked_up] = TRUE )
+
+Orders Marked Delivered =
+CALCULATE ( [Total Orders], Orders[marked_delivered] = TRUE )
+
+Orders Actually Received =
+CALCULATE ( [Total Orders], Orders[customer_received_order] = TRUE )
+
+// ---------------------------------------------------------------
+// STATUS-INTEGRITY MEASURES (the headline metrics)
+// ---------------------------------------------------------------
+
+Pickup Mark Accuracy % =
+DIVIDE ( [Orders Actually Picked Up], [Orders Marked Picked Up], 0 )
+
+Delivered Mark Accuracy % =
+DIVIDE ( [Orders Actually Received], [Orders Marked Delivered], 0 )
+
+False Pickup Rate % =
+DIVIDE (
+    CALCULATE ( [Total Orders], Orders[actual_food_picked_up] = FALSE ),
+    [Total Orders],
+    0
+)
+
+Non-Receipt Orders Marked Delivered Anyway % =
+VAR NonReceiptOrders =
+    CALCULATE ( [Total Orders], Orders[customer_received_order] = FALSE )
+VAR NonReceiptButMarkedDelivered =
+    CALCULATE (
+        [Total Orders],
+        Orders[customer_received_order] = FALSE,
+        Orders[marked_delivered] = TRUE
+    )
+RETURN
+    DIVIDE ( NonReceiptButMarkedDelivered, NonReceiptOrders, 0 )
+
+// ---------------------------------------------------------------
+// SEGMENTATION MEASURES
+// ---------------------------------------------------------------
+
+False Pickup Rate (High Complexity Address) % =
+CALCULATE (
+    [False Pickup Rate %],
+    Orders[high_complexity_address] = TRUE
+)
+
+False Pickup Rate (Standard Address) % =
+CALCULATE (
+    [False Pickup Rate %],
+    Orders[high_complexity_address] = FALSE
+)
+
+Non-Receipt Rate (OTP Required) % =
+VAR PickedUpAndOtp =
+    CALCULATE (
+        [Total Orders],
+        Orders[actual_food_picked_up] = TRUE,
+        Orders[otp_or_photo_required] = TRUE
+    )
+VAR NonReceiptAndOtp =
+    CALCULATE (
+        [Total Orders],
+        Orders[actual_food_picked_up] = TRUE,
+        Orders[otp_or_photo_required] = TRUE,
+        Orders[customer_received_order] = FALSE
+    )
+RETURN
+    DIVIDE ( NonReceiptAndOtp, PickedUpAndOtp, 0 )
+
+Non-Receipt Rate (No OTP) % =
+VAR PickedUpNoOtp =
+    CALCULATE (
+        [Total Orders],
+        Orders[actual_food_picked_up] = TRUE,
+        Orders[otp_or_photo_required] = FALSE
+    )
+VAR NonReceiptNoOtp =
+    CALCULATE (
+        [Total Orders],
+        Orders[actual_food_picked_up] = TRUE,
+        Orders[otp_or_photo_required] = FALSE,
+        Orders[customer_received_order] = FALSE
+    )
+RETURN
+    DIVIDE ( NonReceiptNoOtp, PickedUpNoOtp, 0 )
+
+OTP Relative Risk Reduction % =
+DIVIDE (
+    [Non-Receipt Rate (No OTP) %] - [Non-Receipt Rate (OTP Required) %],
+    [Non-Receipt Rate (No OTP) %],
+    0
+)
+
+// ---------------------------------------------------------------
+// SUPPORT / SERVICE-RECOVERY MEASURES
+// ---------------------------------------------------------------
+
+Complaint Rate % =
+DIVIDE (
+    CALCULATE ( [Total Orders], Orders[complaint_filed] = TRUE ),
+    [Total Orders],
+    0
+)
+
+Avg First Response Time (min) =
+CALCULATE (
+    AVERAGE ( Orders[first_response_min] ),
+    Orders[complaint_filed] = TRUE
+)
+
+Avg Agent Transfers =
+CALCULATE (
+    AVERAGE ( Orders[agent_transfers] ),
+    Orders[complaint_filed] = TRUE
+)
+
+Avg Refund Resolution Time (hrs) =
+CALCULATE (
+    AVERAGE ( Orders[refund_resolution_hours] ),
+    Orders[complaint_filed] = TRUE
+)
+
+Avg CSAT =
+AVERAGE ( Orders[csat_score] )
+
+Avg CSAT (Complaint Cases) =
+CALCULATE ( [Avg CSAT], Orders[complaint_filed] = TRUE )
+
+// ---------------------------------------------------------------
+// RETENTION / NORTH-STAR MEASURES
+// ---------------------------------------------------------------
+
+Repeat Rate 30d % =
+DIVIDE (
+    CALCULATE ( [Total Orders], Orders[repeat_order_30d] = TRUE ),
+    [Total Orders],
+    0
+)
+
+Repeat Rate 30d (No Complaint) % =
+CALCULATE ( [Repeat Rate 30d %], Orders[complaint_type] = "none" )
+
+Repeat Rate 30d (Had Complaint) % =
+CALCULATE ( [Repeat Rate 30d %], Orders[complaint_type] <> "none" )
+
+Retention Gap (pts) =
+( [Repeat Rate 30d (No Complaint) %] - [Repeat Rate 30d (Had Complaint) %] ) * 100
+
+// ---------------------------------------------------------------
+// TIME INTELLIGENCE (requires a Date table marked as such)
+// ---------------------------------------------------------------
+
+False Pickup Rate MTD % =
+CALCULATE ( [False Pickup Rate %], DATESMTD ( 'Date'[Date] ) )
+
+Delivered Mark Accuracy % (Prior Period) =
+CALCULATE ( [Delivered Mark Accuracy %], DATEADD ( 'Date'[Date], -1, MONTH ) )
+
+Delivered Mark Accuracy % MoM Change (pts) =
+( [Delivered Mark Accuracy %] - [Delivered Mark Accuracy % (Prior Period)] ) * 100
+
+// =====================================================================
+// SUGGESTED VISUALS
+// =====================================================================
+// 1. KPI cards: Delivered Mark Accuracy %, False Pickup Rate %,
+//    Non-Receipt Orders Marked Delivered Anyway %, Retention Gap (pts)
+// 2. Funnel visual: Total Orders -> Orders Marked Picked Up ->
+//    Orders Actually Picked Up -> Orders Marked Delivered ->
+//    Orders Actually Received
+// 3. Clustered column: False Pickup Rate (High Complexity Address) % vs
+//    False Pickup Rate (Standard Address) %, by city (Orders[city] on axis)
+// 4. Clustered column: Non-Receipt Rate (OTP Required) % vs
+//    Non-Receipt Rate (No OTP) %
+// 5. Line + column combo: Avg Agent Transfers (axis) vs Avg Refund
+//    Resolution Time (hrs) as columns, Avg CSAT as line
+// 6. Line chart with time intelligence: Delivered Mark Accuracy % MoM
+//    Change (pts), if extending the dataset across multiple months
+// =====================================================================
