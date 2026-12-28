@@ -1,7 +1,7 @@
 # Why Does an Order That Was Never Delivered Get Marked "Delivered"?
 ### Root Cause Analysis, Funnel Breakdown & Fix Proposal — Zomato Order Status Integrity
 
-**Author:** [Your Name] · **Role target:** Product Analyst
+**Author:** Urvashi · **Role target:** Product Analyst
 **Tools used:** SQL (SQLite), Python (pandas, matplotlib), Excel (formulas + native charts), Power BI (DAX)
 **Trigger:** a real personal incident — a delivery partner who couldn't locate
 the restaurant marked the order "Picked Up" anyway, then "Delivered" after
