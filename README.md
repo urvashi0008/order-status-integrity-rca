@@ -74,22 +74,7 @@ Modeling → New Measure.
    escalation path, with a real sample-size calculation and guardrail
    metrics for validating it before shipping broadly.
 
-## Before you publish — checklist
 
-- [ ] Replace `[Your Name]` in `case_study.md` and this README
-- [ ] Add your LinkedIn/email at the bottom of this README
-- [ ] Skim `case_study.md` once end-to-end so the RCA and numbers sound like
-      your own reasoning — expect to be asked to defend the 85.7% and
-      10.7% figures in an interview
-- [ ] Open `rca_dashboard.xlsx` once in Excel/LibreOffice to confirm the
-      charts and formulas render as expected on your machine
-- [ ] Optional: add a 1-2 line pinned repo description on GitHub, e.g.
-      *"Root-cause analysis of a real Zomato delivery-status bug, with a
-      formula-driven Excel dashboard, Power BI DAX measures, and an A/B
-      test design for the fix."*
-- [ ] Optional: export a couple of Excel dashboard screenshots into
-      `images/` and embed them in this README, since `.xlsx` files don't
-      preview inline on GitHub
 
 ## Push to GitHub
 
@@ -105,5 +90,5 @@ git push -u origin main
 
 ## Author
 
-[Your Name] — built as a portfolio project for Product Analyst roles.
-[LinkedIn] · [Email]
+Urvashi— built as a portfolio project for Product Analyst roles.
+urvashishrivastavahey@gmail.com
